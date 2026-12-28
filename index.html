@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bursa Hastanesi Acil — Nöbet Planlama ve Yoğunluk Tahmin Paneli</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            clinical: {
+              bg: '#f4f7fa',
+              navy: '#0f3d5e',
+              navyLight: '#18537d',
+              accent: '#0284c7',
+              amber: '#d97706',
+              red: '#dc2626',
+              green: '#059669'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #f4f7fa;
+      color: #0f172a;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0f3d5e;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 61, 94, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background: #0284c7;
+    }
+    /* Toggle Switch */
+    .toggle-checkbox:checked {
+      right: 0;
+      border-color: #0284c7;
+    }
+    .toggle-checkbox:checked + .toggle-label {
+      background-color: #0284c7;
+    }
+    /* Smooth Tab Transition */
+    .tab-panel { display: none; animation: fadeIn 0.2s ease-out; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Print Styles */
+    @media print {
+      body { background: #ffffff !important; font-size: 11px !important; }
+      .no-print { display: none !important; }
+      .print-break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
+      .shadow-sm, .shadow-md { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+      header { background: #0f3d5e !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .tab-panel { display: block !important; }
+      #tab-analysis, #tab-data { display: none !important; }
+      #tab-overview { display: block !important; }
+      table { font-size: 10px !important; }
+      th, td { padding: 4px 6px !important; }
+    }
+    /* Custom Scrollbar for tables */
+    .custom-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Bildirim Alanı (alert yerine) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 no-print pointer-events-none"></div>
+
+  <!-- Üst Başlık / Header -->
+  <header class="bg-[#0f3d5e] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="bg-white/10 border border-white/20 p-2.5 rounded-xl shrink-0">
+            <!-- Klinik / Acil İkonu (Inline SVG) -->
+            <svg class="w-7 h-7 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              <rect x="3" y="3" width="18" height="18" rx="4" stroke-width="1.5" class="text-white/40" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-snug">
+              Bursa Hastanesi Acil — Nöbet Planlama ve Yoğunluk Tahmin Paneli
+            </h1>
+            <p class="text-sky-200 text-xs sm:text-sm font-medium mt-0.5 flex flex-wrap items-center gap-2">
+              <span>Dr. Aslı • Karar Destek Sistemi</span>
+              <span class="hidden sm:inline text-white/30">|</span>
+              <span id="header-dataset-badge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                336 saatlik sentetik veri aktif
+              </span>
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 no-print shrink-0">
+          <button onclick="exportPlanCSV()" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+            Planı CSV İndir
+          </button>
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-medium transition shadow-sm cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            Yazdır / PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Uyarı Şeridi -->
+  <div class="bg-sky-50 border-b border-sky-200/80 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-700">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+        <span>
+          <strong>Bilgi:</strong> Örnek veri (sentetik) ile çalışıyor — Kendi hastane verinizi
+          <button onclick="switchTab('data')" class="text-[#0284c7] font-semibold underline hover:text-[#0f3d5e] cursor-pointer">'Veri & Model'</button>
+          sekmesinden CSV olarak yükleyebilirsiniz.
+        </span>
+      </div>
+      <div class="text-[11px] text-slate-500 font-medium">
+        Model: Ridge Regresyon + Asimetrik Maliyet (Newsvendor)
+      </div>
+    </div>
+  </div>
+
+  <!-- Sekme Navigasyonu -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto custom-scroll">
+      <button onclick="switchTab('overview')" id="tab-btn-overview" class="tab-btn shrink-0 px-4 py-3.5 text-sm font-semibold border-b-2 border-[#0f3d5e] text-[#0f3d5e] flex items-center gap-2 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+        Genel Bakış & 24 Saatlik Plan
+      </button>
+      <button onclick="switchTab('analysis')" id="tab-btn-analysis" class="tab-btn shrink-0 px-4 py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-[#0f3d5e] flex items-center gap-2 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+        Maliyet & Belirsizlik Analizi ("Neden?")
+      </button>
+      <button onclick="switchTab('data')" id="tab-btn-data" class="tab-btn shrink-0 px-4 py-3.5 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-[#0f3d5e] flex items-center gap-2 transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25"/></svg>
+        Veri & Model Yönetimi
+      </button>
+    </div>
+  </nav>
+
+  <!-- Ana İçerik -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ==================== SEKME 1: GENEL BAKIŞ ==================== -->
+    <section id="tab-overview" class="tab-panel active space-y-6">
+
+      <!-- Senaryo Kontrol Paneli -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 print-break-inside-avoid">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-base font-bold text-[#0f3d5e]">Senaryo ve Maliyet Parametreleri</h2>
+            <p class="text-xs text-slate-500">Nöbet gününün koşullarını ve hata maliyeti ağırlıklarını ayarlayın; tüm tahminler anında güncellenir.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 no-print">
+            <button onclick="applyPresetScenario('Pzt', 8, false, 20)" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition cursor-pointer">
+              Örnek: 2 Mar Pzt (8°C)
+            </button>
+            <button onclick="applyPresetScenario('Cmt', 12, true, 23)" class="text-xs px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold transition cursor-pointer">
+              Örnek: 7 Mar Cmt (12°C, Maçlı)
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          <!-- 1. Gün Seçimi -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nöbet Günü</label>
+            <div class="grid grid-cols-7 gap-1" id="day-selector">
+              <!-- JS ile doldurulur -->
+            </div>
+            <div class="mt-3 flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+              <span class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4"/></svg>
+                Maç Var mı? <span class="text-[11px] font-normal text-slate-500">(mac_var)</span>
+              </span>
+              <div class="relative inline-block w-10 mr-1 align-middle select-none transition duration-200 ease-in">
+                <input type="checkbox" id="ctrl-match" class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-2 border-slate-300 appearance-none cursor-pointer transition-all duration-200"/>
+                <label for="ctrl-match" class="toggle-label block overflow-hidden h-5 rounded-full bg-slate-300 cursor-pointer transition-colors duration-200"></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Sıcaklık ve Güven Düzeyi -->
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="ctrl-temp" class="text-xs font-semibold text-slate-700">Hava Sıcaklığı</label>
+                <span id="val-temp" class="text-xs font-bold text-[#0284c7] bg-sky-50 px-2 py-0.5 rounded-md">12 °C</span>
+              </div>
+              <input type="range" id="ctrl-temp" min="-5" max="35" step="1" value="12" class="w-full">
+              <div class="flex justify-between text-[10px] text-slate-400 mt-0.5"><span>-5°C (Soğuk)</span><span>15°C</span><span>35°C (Sıcak)</span></div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Güven Aralığı Düzeyi</label>
+              <div class="grid grid-cols-3 gap-1.5" id="conf-selector">
+                <button data-conf="0.80" class="conf-btn py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition cursor-pointer">%80</button>
+                <button data-conf="0.90" class="conf-btn py-1.5 rounded-lg text-xs font-semibold border border-[#0f3d5e] bg-[#0f3d5e] text-white transition cursor-pointer">%90</button>
+                <button data-conf="0.95" class="conf-btn py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition cursor-pointer">%95</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Asimetrik Maliyet Katsayıları -->
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="ctrl-c-under" class="text-xs font-semibold text-red-700">Az Tahmin Maliyeti (C<sub>az</sub>)</label>
+                <span id="val-c-under" class="text-xs font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded-md">4x</span>
+              </div>
+              <input type="range" id="ctrl-c-under" min="1" max="10" step="0.5" value="4" class="w-full">
+              <div class="text-[10px] text-slate-400 mt-0.5">Hekim yetersiz kalma cezası (hasta/saat)</div>
+            </div>
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="ctrl-c-over" class="text-xs font-semibold text-emerald-700">Fazla Tahmin Maliyeti (C<sub>fazla</sub>)</label>
+                <span id="val-c-over" class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">1x</span>
+              </div>
+              <input type="range" id="ctrl-c-over" min="1" max="5" step="0.5" value="1" class="w-full">
+              <div class="text-[10px] text-slate-400 mt-0.5">Fazladan hekim planlama maliyeti</div>
+            </div>
+          </div>
+
+          <!-- 4. Hekim Kapasitesi & Kantil Özeti -->
+          <div class="flex flex-col justify-between space-y-3">
+            <div>
+              <div class="flex justify-between items-center mb-1">
+                <label for="ctrl-cap" class="text-xs font-semibold text-slate-700">Hekim Kapasitesi</label>
+                <span id="val-cap" class="text-xs font-bold text-[#0f3d5e] bg-slate-100 px-2 py-0.5 rounded-md">8 hasta/saat</span>
+              </div>
+              <input type="range" id="ctrl-cap" min="4" max="15" step="1" value="8" class="w-full">
+              <div class="text-[10px] text-slate-400 mt-0.5">1 hekimin saatlik maks. bakabileceği hasta</div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-800">Optimal Kantil (q*)</div>
+                <div class="text-[11px] text-amber-700">C<sub>az</sub> / (C<sub>az</sub> + C<sub>fazla</sub>)</div>
+              </div>
+              <div id="val-quantile" class="text-lg font-extrabold text-amber-700">%80.0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 KPI Kartı -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print-break-inside-avoid">
+        <!-- KPI 1 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1 h-full bg-[#0284c7]"></div>
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Zirve Saatlik Beklenti</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-peak-val" class="text-2xl font-extrabold text-[#0f3d5e]">--</span>
+            <span class="text-xs font-medium text-slate-500">hasta / saat</span>
+          </div>
+          <div id="kpi-peak-sub" class="mt-1.5 text-xs text-slate-600 font-medium">Saat --:-- • Aralık: --</div>
+        </div>
+
+        <!-- KPI 2 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1 h-full bg-[#d97706]"></div>
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Önerilen Zirve Hekim</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-doc-opt" class="text-2xl font-extrabold text-[#d97706]">--</span>
+            <span class="text-xs font-medium text-slate-500">hekim (maliyet-optimal)</span>
+          </div>
+          <div id="kpi-doc-sub" class="mt-1.5 text-xs text-slate-600 font-medium">Standart tahminde: -- hekim</div>
+        </div>
+
+        <!-- KPI 3 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1 h-full bg-[#059669]"></div>
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Asimetrik Maliyet Avantajı</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-saving-pct" class="text-2xl font-extrabold text-[#059669]">--</span>
+            <span class="text-xs font-medium text-slate-500">daha düşük risk</span>
+          </div>
+          <div id="kpi-saving-sub" class="mt-1.5 text-xs text-slate-600 font-medium">Geçmiş veri asimetrik ceza kıyası</div>
+        </div>
+
+        <!-- KPI 4 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1 h-full bg-[#0f3d5e]"></div>
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Güven Aralığı Kapsaması</div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpi-coverage" class="text-2xl font-extrabold text-[#0f3d5e]">--</span>
+            <span class="text-xs font-medium text-slate-500">gerçekleşen aralıkta</span>
+          </div>
+          <div id="kpi-coverage-sub" class="mt-1.5 text-xs text-slate-600 font-medium">Hedef düzey: %90 • σ = --</div>
+        </div>
+      </div>
+
+      <!-- Ana Grafik: 24 Saatlik Tahmin & Güven Bandı -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 print-break-inside-avoid">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-[#0f3d5e]">24 Saatlik Hasta Yoğunluğu Tahmini ve Güven Aralığı</h3>
+            <p id="main-chart-subtitle" class="text-xs text-slate-500">Senaryo: --</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-sky-200 border border-sky-300 inline-block"></span> Güven Aralığı</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 bg-[#0284c7] inline-block"></span> Ortalama Tahmin</span>
+            <span class="flex items-center gap-1.5"><span class="w-4 h-0.5 border-t-2 border-dashed border-[#d97706] inline-block"></span> Maliyet-Optimal Hedef</span>
+          </div>
+        </div>
+        <!-- Vardiya Şeridi -->
+        <div class="grid grid-cols-3 text-center text-[11px] font-semibold mb-2 rounded-lg overflow-hidden border border-slate-200">
+          <div class="bg-indigo-50/70 text-indigo-800 py-1 border-r border-slate-200">Gece Vardiyası (00:00 – 07:59)</div>
+          <div class="bg-sky-50/70 text-sky-800 py-1 border-r border-slate-200">Sabah Vardiyası (08:00 – 15:59)</div>
+          <div class="bg-amber-50/80 text-amber-800 py-1">Akşam Vardiyası (16:00 – 23:59)</div>
+        </div>
+        <div class="relative w-full h-[300px] sm:h-[360px]">
+          <canvas id="mainForecastChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 24 Saatlik Nöbet Planlama Tablosu -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-[#0f3d5e]">24 Saatlik Nöbet Planlama Tablosu</h3>
+            <p class="text-xs text-slate-500">Herhangi bir saate tıklayarak <strong>Maliyet & Belirsizlik Analizi</strong> sekmesinde detayını görebilirsiniz.</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">Normal</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold border border-amber-200">Yoğun</span>
+            <span class="px-2 py-0.5 rounded-full bg-red-50 text-red-700 font-semibold border border-red-200">Kritik</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200 text-[11px] uppercase tracking-wider">
+                <th class="py-3 px-4 font-semibold">Saat</th>
+                <th class="py-3 px-3 font-semibold">Vardiya</th>
+                <th class="py-3 px-3 font-semibold text-right">Beklenen Hasta</th>
+                <th class="py-3 px-3 font-semibold text-center">Güven Aralığı</th>
+                <th class="py-3 px-3 font-semibold text-right text-amber-700">Maliyet-Optimal Hedef</th>
+                <th class="py-3 px-3 font-semibold text-center">Hekim (Std → Önerilen)</th>
+                <th class="py-3 px-4 font-semibold text-center">Yoğunluk</th>
+              </tr>
+            </thead>
+            <tbody id="schedule-tbody" class="divide-y divide-slate-100">
+              <!-- JS ile doldurulur -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 2: MALİYET & BELİRSİZLİK ANALİZİ ==================== -->
+    <section id="tab-analysis" class="tab-panel space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-bold text-[#0f3d5e]">Dr. Aslı İçin "Neden?" — Belirsizlik ve Asimetrik Maliyet Analizi</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Tek bir saat için tahmin belirsizliğini, az tahmin riskini ve modelin neden daha güvenli bir hedef önerdiğini inceleyin.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="analysis-hour-select" class="text-xs font-semibold text-slate-700">İncelenecek Saat:</label>
+            <select id="analysis-hour-select" class="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-[#0f3d5e] focus:outline-none focus:ring-2 focus:ring-sky-500">
+              <!-- 00:00 - 23:00 -->
+            </select>
+            <button onclick="jumpToMatchExampleAnalysis()" class="text-xs px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold transition cursor-pointer">
+              Örnek: 7 Mart Cmt 23:00 Maçlı
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sade Türkçe Karar Özeti -->
+      <div id="why-summary-box" class="bg-gradient-to-r from-[#0f3d5e] to-[#18537d] text-white rounded-2xl shadow-sm p-5 sm:p-6">
+        <div class="flex items-start gap-3">
+          <div class="bg-white/15 p-2 rounded-xl shrink-0 mt-0.5">
+            <svg class="w-5 h-5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/></svg>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs uppercase tracking-wider font-semibold text-sky-200">Klinik Karar Özeti</div>
+            <p id="why-summary-text" class="text-sm sm:text-base leading-relaxed font-medium text-white/95">
+              Hesaplanıyor...
+            </p>
+            <div id="why-summary-badges" class="flex flex-wrap gap-2 pt-2 text-xs">
+              <!-- Rozetler -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- İki Yan Yana Grafik -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Çan Eğrisi -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-[#0f3d5e]">Tahmin Olasılık Dağılımı (Çan Eğrisi)</h3>
+          <p class="text-xs text-slate-500 mb-3">Kırmızı alan: Maliyet-optimal hedefin aşılması (hekim yetersiz kalma) riski.</p>
+          <div class="relative w-full h-[280px]">
+            <canvas id="bellCurveChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Asimetrik Ceza V-Eğrisi -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-[#0f3d5e]">Asimetrik Hata Maliyeti (Ceza V-Grafiği)</h3>
+          <p class="text-xs text-slate-500 mb-3">Sol taraf dik: Az tahmin çok pahalı. Sağ taraf yatık: Fazla tahmin daha düşük maliyetli.</p>
+          <div class="relative w-full h-[280px]">
+            <canvas id="asymmetricLossChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SEKME 3: VERİ & MODEL YÖNETİMİ ==================== -->
+    <section id="tab-data" class="tab-panel space-y-6">
+      <!-- Model Doğruluk Kartları -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase">MAE (Ort. Hata)</div>
+          <div id="metric-mae" class="text-xl font-extrabold text-[#0f3d5e] mt-1">--</div>
+          <div class="text-[10px] text-slate-400">hasta / saat</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase">RMSE (σ)</div>
+          <div id="metric-rmse" class="text-xl font-extrabold text-[#0f3d5e] mt-1">--</div>
+          <div class="text-[10px] text-slate-400">standart hata</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase">R² Açıklayıcılık</div>
+          <div id="metric-r2" class="text-xl font-extrabold text-[#0284c7] mt-1">--</div>
+          <div class="text-[10px] text-slate-400">model uyumu</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase">Standart Maliyet</div>
+          <div id="metric-loss-std" class="text-xl font-extrabold text-red-600 mt-1">--</div>
+          <div class="text-[10px] text-slate-400">toplam ceza</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase">Optimize Maliyet</div>
+          <div id="metric-loss-opt" class="text-xl font-extrabold text-emerald-600 mt-1">--</div>
+          <div class="text-[10px] text-slate-400">optimal kantil ile</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+          <div class="text-[11px] font-semibold text-slate-500 uppercase">Optimal Kantil</div>
+          <div id="metric-q" class="text-xl font-extrabold text-amber-600 mt-1">--</div>
+          <div class="text-[10px] text-slate-400">q* = Caz/(Caz+Cfazla)</div>
+        </div>
+      </div>
+
+      <!-- CSV Yükleme ve Yapıştırma -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[#0f3d5e]">CSV Dosyası Yükle</h3>
+            <div class="flex gap-2">
+              <button onclick="downloadSampleCSV()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer">Örnek CSV İndir</button>
+              <button onclick="resetToDefaultData()" class="text-xs px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#0284c7] font-semibold cursor-pointer">Varsayılan Veriye Dön</button>
+            </div>
+          </div>
+          <div id="dropzone" class="border-2 border-dashed border-slate-300 hover:border-[#0284c7] rounded-xl p-6 text-center transition cursor-pointer bg-slate-50/70">
+            <svg class="w-8 h-8 text-slate-400 mx-auto mb-2" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+            <p class="text-sm font-semibold text-slate-700">.csv dosyanızı buraya sürükleyin veya tıklayın</p>
+            <p class="text-xs text-slate-500 mt-1">Gerekli sütunlar: <code class="bg-white px-1.5 py-0.5 rounded border border-slate-200">zaman, gun, sicaklik, mac_var, hasta</code></p>
+            <input type="file" id="csv-file-input" accept=".csv,.txt" class="hidden">
+          </div>
+          <div id="upload-feedback" class="hidden text-xs p-3 rounded-lg"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+          <h3 class="text-sm font-bold text-[#0f3d5e]">Veya Doğrudan CSV Metni Yapıştırın</h3>
+          <textarea id="csv-paste-area" rows="5" placeholder="zaman, gun, sicaklik, mac_var, hasta&#10;2026-03-02 20:00, Pzt, 8, 0, 34&#10;2026-03-07 23:00, Cmt, 12, 1, 51" class="w-full text-xs font-mono p-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50"></textarea>
+          <div class="flex justify-end">
+            <button onclick="parsePastedCSV()" class="px-4 py-2 rounded-lg bg-[#0f3d5e] hover:bg-[#18537d] text-white text-xs font-semibold transition cursor-pointer">
+              Veriyi Yükle ve Modeli Yeniden Eğit
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Backtest Grafiği -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h3 class="text-sm font-bold text-[#0f3d5e]">Geçmiş Doğrulama (Backtest) — Son 72 Saat</h3>
+        <p class="text-xs text-slate-500 mb-3">Gerçekleşen hasta sayısı ile model tahmininin ve güven aralığının uyumu.</p>
+        <div class="relative w-full h-[270px]">
+          <canvas id="backtestChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Veri Önizleme Tablosu -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#0f3d5e]">Aktif Veri Seti Önizlemesi</h3>
+            <p id="data-preview-info" class="text-xs text-slate-500">Toplam -- kayıt (örnek iki kritik satır vurgulanmıştır).</p>
+          </div>
+          <input type="text" id="data-search" placeholder="Tarih, gün veya maç ara..." class="text-xs px-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 w-full sm:w-56">
+        </div>
+        <div class="overflow-x-auto max-h-80 custom-scroll">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-4 font-semibold">zaman</th>
+                <th class="py-2.5 px-3 font-semibold">gun</th>
+                <th class="py-2.5 px-3 font-semibold text-right">sicaklik (°C)</th>
+                <th class="py-2.5 px-3 font-semibold text-center">mac_var</th>
+                <th class="py-2.5 px-4 font-semibold text-right">hasta</th>
+              </tr>
+            </thead>
+            <tbody id="data-preview-tbody" class="divide-y divide-slate-100">
+              <!-- JS ile doldurulur -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>© 2026 <strong>Bursa Hastanesi Acil Servis</strong> • Dr. Aslı Nöbet Planlama Karar Destek Sistemi</div>
+      <div>Tüm hesaplamalar %100 tarayıcınızda yerel olarak yapılır; veri sunucuya gönderilmez.</div>
+    </div>
+  </footer>
+
+  <!-- ==================== JAVASCRIPT MOTORU ==================== -->
+  <script>
+    // --- SABİTLER ---
+    const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    const DAY_FULL = {
+      'Pzt': 'Pazartesi', 'Sal': 'Salı', 'Çar': 'Çarşamba',
+      'Per': 'Perşembe', 'Cum': 'Cuma', 'Cmt': 'Cumartesi', 'Paz': 'Pazar'
+    };
+    const CONF_Z = { '0.80': 1.2816, '0.90': 1.6449, '0.95': 1.9600 };
+
+    // --- UYGULAMA DURUMU (STATE) ---
+    let state = {
+      dataset: [],
+      isSynthetic: true,
+      model: null,
+      selectedDay: 'Cmt',
+      temp: 12,
+      matchVar: true,
+      confLevel: '0.90',
+      cUnder: 4,
+      cOver: 1,
+      docCap: 8,
+      analysisHour: 23,
+      forecast24: []
+    };
+
+    // Chart.js referansları
+    let charts = {
+      main: null,
+      bell: null,
+      loss: null,
+      backtest: null
+    };
+
+    // --- YARDIMCI FONKSİYONLAR ---
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-[#0f3d5e] text-white',
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-red-700 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium pointer-events-auto transition-opacity duration-300`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+    }
+
+    // Ters Normal Dağılım (Peter J. Acklam yaklaşımı) — Yüksek hassasiyetli
+    function normInv(p) {
+      if (p <= 0) return -4;
+      if (p >= 1) return 4;
+      const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
+                  1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+      const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
+                  6.680131188771972e+01, -1.328068155288572e+01];
+      const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
+                 -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+      const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+      const plow = 0.02425, phigh = 1 - plow;
+      let q, r;
+      if (p < plow) {
+        q = Math.sqrt(-2 * Math.log(p));
+        return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+      } else if (p <= phigh) {
+        q = p - 0.5; r = q * q;
+        return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+      } else {
+        q = Math.sqrt(-2 * Math.log(1 - p));
+        return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+      }
+    }
+
+    function getShiftName(hour) {
+      if (hour < 8) return { label: 'Gece', cls: 'text-indigo-700 bg-indigo-50 border-indigo-200' };
+      if (hour < 16) return { label: 'Sabah', cls: 'text-sky-700 bg-sky-50 border-sky-200' };
+      return { label: 'Akşam', cls: 'text-amber-800 bg-amber-50 border-amber-200' };
+    }
+
+    // Deterministik sözde rastgele sayı üreteci (Mulberry32)
+    function mulberry32(seed) {
+      return function() {
+        let t = seed += 0x6D2B79F5;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    // --- 14 GÜNLÜK (336 SAATLİK) SENTETİK BURSA ACİL VERİSİ ---
+    function generateSyntheticData() {
+      const rand = mulberry32(20260302);
+      const data = [];
+      // Başlangıç: 2026-02-23 00:00 (Pzt) -> 14 gün = 336 saat
+      const startDate = new Date(2026, 1, 23, 0, 0, 0);
+
+      for (let i = 0; i < 336; i++) {
+        const dt = new Date(startDate.getTime() + i * 3600000);
+        const yyyy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const zaman = `${yyyy}-${mm}-${dd} ${hh}:00`;
+        const jsDay = dt.getDay(); // 0: Paz
+        const gun = DAYS[(jsDay + 6) % 7];
+        const h = dt.getHours();
+
+        // Gerçekçi Bursa Mart sıcaklığı
+        const diurnal = 5 * Math.sin(((h - 8) / 24) * 2 * Math.PI);
+        const dayWave = 3 * Math.sin((i / (24 * 5)) * 2 * Math.PI);
+        let sicaklik = Math.round(9 + diurnal + dayWave + (rand() - 0.5) * 2.5);
+
+        // Maç günleri (özellikle hafta sonu ve belirli akşamlar)
+        let mac_var = 0;
+        const dateStr = `${yyyy}-${mm}-${dd}`;
+        if ((dateStr === '2026-03-07' || dateStr === '2026-02-28' || dateStr === '2026-03-04') && h >= 18) {
+          mac_var = 1;
+        }
+
+        // Gerçekçi saatlik hasta yoğunluğu
+        const base = 18;
+        const hourEffect = 11 * Math.sin(((h - 11) / 24) * 2 * Math.PI) + 4 * Math.sin(((h - 16) / 12) * 2 * Math.PI);
+        const weekendEffect = (gun === 'Cmt' || gun === 'Paz') ? 6.5 : (gun === 'Cum' ? 3 : 0);
+        const coldEffect = (12 - sicaklik) * 0.45;
+        const matchEffect = mac_var * (h >= 19 ? 11 : 4);
+        // Box-Muller gürültüsü
+        const u1 = Math.max(1e-6, rand()), u2 = rand();
+        const noise = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * 3.1;
+
+        let hasta = Math.max(5, Math.round(base + hourEffect + weekendEffect + coldEffect + matchEffect + noise));
+
+        // Kullanıcının verdiği iki gerçek örnek satırı birebir yerleştir
+        if (zaman === '2026-03-02 20:00') {
+          sicaklik = 8; mac_var = 0; hasta = 34;
+        } else if (zaman === '2026-03-07 23:00') {
+          sicaklik = 12; mac_var = 1; hasta = 51;
+        }
+
+        data.push({ zaman, gun, sicaklik, mac_var, hasta, hour: h });
+      }
+      return data;
+    }
+
+    // --- İSTATİSTİKSEL MODEL (RIDGE DESTEKLİ ÇOKLU DOĞRUSAL REGRESYON) ---
+    function extractFeatures(hour, gun, sicaklik, mac_var) {
+      const w1 = (2 * Math.PI * hour) / 24;
+      const w2 = (4 * Math.PI * hour) / 24;
+      const isWeekend = (gun === 'Cmt' || gun === 'Paz') ? 1 : 0;
+      const isFri = (gun === 'Cum') ? 1 : 0;
+      const isEvening = (hour >= 18 || hour === 0) ? 1 : 0;
+      return [
+        1,
+        Math.sin(w1), Math.cos(w1),
+        Math.sin(w2), Math.cos(w2),
+        isWeekend, isFri,
+        Number(sicaklik),
+        Number(mac_var),
+        Number(mac_var) * isEvening
+      ];
+    }
+
+    // Gauss-Jordan ile matris tersi
+    function invertMatrix(M) {
+      const n = M.length;
+      const A = M.map((row, i) => [...row, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
+      for (let i = 0; i < n; i++) {
+        let maxRow = i;
+        for (let r = i + 1; r < n; r++) {
+          if (Math.abs(A[r][i]) > Math.abs(A[maxRow][i])) maxRow = r;
+        }
+        [A[i], A[maxRow]] = [A[maxRow], A[i]];
+        let pivot = A[i][i];
+        if (Math.abs(pivot) < 1e-10) pivot = 1e-10;
+        for (let j = 0; j < 2 * n; j++) A[i][j] /= pivot;
+        for (let r = 0; r < n; r++) {
+          if (r !== i) {
+            const factor = A[r][i];
+            for (let j = 0; j < 2 * n; j++) A[r][j] -= factor * A[i][j];
+          }
+        }
+      }
+      return A.map(row => row.slice(n));
+    }
+
+    function trainModel(data) {
+      const X = data.map(d => extractFeatures(d.hour, d.gun, d.sicaklik, d.mac_var));
+      const y = data.map(d => d.hasta);
+      const n = X.length;
+      const p = X[0].length;
+      const lambda = 0.05; // Küçük Ridge düzenlileştirme (sabit terim hariç)
+
+      // X^T X
+      const XtX = Array.from({ length: p }, () => Array(p).fill(0));
+      const Xty = Array(p).fill(0);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < p; j++) {
+          Xty[j] += X[i][j] * y[i];
+          for (let k = 0; k < p; k++) {
+            XtX[j][k] += X[i][j] * X[i][k];
+          }
+        }
+      }
+      for (let j = 1; j < p; j++) XtX[j][j] += lambda;
+
+      const XtXInv = invertMatrix(XtX);
+      const beta = Array(p).fill(0);
+      for (let j = 0; j < p; j++) {
+        for (let k = 0; k < p; k++) beta[j] += XtXInv[j][k] * Xty[k];
+      }
+
+      // Geçmiş tahminler ve metrikler
+      const preds = X.map(row => {
+        let s = 0;
+        for (let j = 0; j < p; j++) s += row[j] * beta[j];
+        return Math.max(0, s);
+      });
+
+      const meanY = y.reduce((a, b) => a + b, 0) / n;
+      let sse = 0, sst = 0, sae = 0;
+      for (let i = 0; i < n; i++) {
+        const err = y[i] - preds[i];
+        sse += err * err;
+        sst += (y[i] - meanY) ** 2;
+        sae += Math.abs(err);
+      }
+      const dof = Math.max(1, n - p);
+      const sigma = Math.sqrt(sse / dof); // Düzeltilmiş standart hata
+      const rmse = Math.sqrt(sse / n);
+      const mae = sae / n;
+      const r2 = sst > 0 ? Math.max(0, 1 - sse / sst) : 0;
+
+      return { beta, sigma, rmse, mae, r2, preds, actuals: y };
+    }
+
+    function predictSingle(model, hour, gun, sicaklik, mac_var) {
+      const x = extractFeatures(hour, gun, sicaklik, mac_var);
+      let s = 0;
+      for (let j = 0; j < x.length; j++) s += x[j] * model.beta[j];
+      return Math.max(1, s);
+    }
+
+    // --- HESAPLAMA VE ARAYÜZ GÜNCELLEME ---
+    function recalculateAll() {
+      const m = state.model;
+      if (!m) return;
+
+      const zConf = CONF_Z[state.confLevel] || 1.6449;
+      const qStar = state.cUnder / (state.cUnder + state.cOver);
+      const zQ = normInv(qStar);
+      const sigma = m.sigma;
+
+      // 24 saatlik tahmin tablosunu oluştur
+      state.forecast24 = [];
+      let peakRow = null;
+      for (let h = 0; h < 24; h++) {
+        const mean = predictSingle(m, h, state.selectedDay, state.temp, state.matchVar ? 1 : 0);
+        const low = Math.max(0, mean - zConf * sigma);
+        const high = mean + zConf * sigma;
+        const opt = Math.max(0, mean + zQ * sigma);
+        const docStd = Math.max(1, Math.ceil(mean / state.docCap));
+        const docOpt = Math.max(1, Math.ceil(opt / state.docCap));
+        const row = { hour: h, mean, low, high, opt, docStd, docOpt };
+        state.forecast24.push(row);
+        if (!peakRow || row.mean > peakRow.mean) peakRow = row;
+      }
+
+      // Geçmiş veri üzerinde asimetrik maliyet kıyaslaması ve güven aralığı kapsaması
+      let lossStd = 0, lossOpt = 0, insideCount = 0;
+      for (let i = 0; i < m.actuals.length; i++) {
+        const actual = m.actuals[i];
+        const pStd = m.preds[i];
+        const pOpt = Math.max(0, pStd + zQ * sigma);
+
+        lossStd += state.cUnder * Math.max(0, actual - pStd) + state.cOver * Math.max(0, pStd - actual);
+        lossOpt += state.cUnder * Math.max(0, actual - pOpt) + state.cOver * Math.max(0, pOpt - actual);
+
+        const low = Math.max(0, pStd - zConf * sigma);
+        const high = pStd + zConf * sigma;
+        if (actual >= low && actual <= high) insideCount++;
+      }
+      const savingPct = lossStd > 0 ? ((lossStd - lossOpt) / lossStd) * 100 : 0;
+      const coveragePct = (insideCount / m.actuals.length) * 100;
+
+      // KPI Güncelleme
+      document.getElementById('val-quantile').textContent = `%${(qStar * 100).toFixed(1)}`;
+      document.getElementById('kpi-peak-val').textContent = peakRow.mean.toFixed(1);
+      document.getElementById('kpi-peak-sub').textContent = `Saat ${String(peakRow.hour).padStart(2,'0')}:00 • Aralık: ${Math.round(peakRow.low)}–${Math.round(peakRow.high)} hasta`;
+      document.getElementById('kpi-doc-opt').textContent = peakRow.docOpt;
+      document.getElementById('kpi-doc-sub').textContent = `Standart tahminde: ${peakRow.docStd} hekim (Δ +${peakRow.docOpt - peakRow.docStd})`;
+      document.getElementById('kpi-saving-pct').textContent = `%${Math.max(0, savingPct).toFixed(1)}`;
+      document.getElementById('kpi-saving-sub').textContent = `Ceza: ${Math.round(lossStd).toLocaleString('tr-TR')} → ${Math.round(lossOpt).toLocaleString('tr-TR')}`;
+      document.getElementById('kpi-coverage').textContent = `%${coveragePct.toFixed(1)}`;
+      document.getElementById('kpi-coverage-sub').textContent = `Hedef: %${Math.round(Number(state.confLevel)*100)} • σ = ${sigma.toFixed(2)}`;
+
+      document.getElementById('main-chart-subtitle').textContent =
+        `Senaryo: ${DAY_FULL[state.selectedDay]} • ${state.temp}°C • ${state.matchVar ? 'Maç VAR' : 'Maç Yok'} • Güven: %${Math.round(Number(state.confLevel)*100)} • Kapasite: ${state.docCap} hasta/hekim/saat`;
+
+      // Model Doğruluk Kartları (Sekme 3)
+      document.getElementById('metric-mae').textContent = m.mae.toFixed(2);
+      document.getElementById('metric-rmse').textContent = sigma.toFixed(2);
+      document.getElementById('metric-r2').textContent = `%${(m.r2 * 100).toFixed(1)}`;
+      document.getElementById('metric-loss-std').textContent = Math.round(lossStd).toLocaleString('tr-TR');
+      document.getElementById('metric-loss-opt').textContent = Math.round(lossOpt).toLocaleString('tr-TR');
+      document.getElementById('metric-q').textContent = `%${(qStar * 100).toFixed(1)}`;
+
+      renderScheduleTable();
+      renderMainChart();
+      renderAnalysisCharts(qStar, zQ, zConf, sigma);
+      renderBacktestChart(zConf, sigma);
+    }
+
+    function renderScheduleTable() {
+      const tbody = document.getElementById('schedule-tbody');
+      const maxOpt = Math.max(...state.forecast24.map(r => r.opt));
+      tbody.innerHTML = state.forecast24.map(r => {
+        const hStr = `${String(r.hour).padStart(2, '0')}:00`;
+        const shift = getShiftName(r.hour);
+        let status = { label: 'Normal', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+        if (r.opt >= maxOpt * 0.82 || r.mean >= 34) {
+          status = { label: 'Kritik', cls: 'bg-red-50 text-red-700 border-red-200' };
+        } else if (r.opt >= maxOpt * 0.62 || r.mean >= 24) {
+          status = { label: 'Yoğun', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+        }
+        const docDiff = r.docOpt > r.docStd
+          ? `<span class="text-slate-400">${r.docStd}</span> <span class="text-slate-400 mx-0.5">→</span> <span class="font-bold text-amber-700">${r.docOpt}</span>`
+          : `<span class="font-semibold text-[#0f3d5e]">${r.docOpt}</span>`;
+
+        return `
+          <tr onclick="openHourInAnalysis(${r.hour})" class="hover:bg-sky-50/70 transition cursor-pointer">
+            <td class="py-2.5 px-4 font-bold text-[#0f3d5e]">${hStr}</td>
+            <td class="py-2.5 px-3"><span class="text-[11px] px-2 py-0.5 rounded-md border font-medium ${shift.cls}">${shift.label}</span></td>
+            <td class="py-2.5 px-3 text-right font-semibold text-slate-800">${r.mean.toFixed(1)}</td>
+            <td class="py-2.5 px-3 text-center text-slate-600 font-medium">${Math.round(r.low)} – ${Math.round(r.high)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-amber-700">${r.opt.toFixed(1)}</td>
+            <td class="py-2.5 px-3 text-center">${docDiff}</td>
+            <td class="py-2.5 px-4 text-center"><span class="text-[11px] px-2.5 py-0.5 rounded-full border font-semibold ${status.cls}">${status.label}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // --- GRAFİKLER ---
+    function renderMainChart() {
+      const ctx = document.getElementById('mainForecastChart').getContext('2d');
+      const labels = state.forecast24.map(r => `${String(r.hour).padStart(2,'0')}:00`);
+      const upper = state.forecast24.map(r => Number(r.high.toFixed(1)));
+      const lower = state.forecast24.map(r => Number(r.low.toFixed(1)));
+      const mean = state.forecast24.map(r => Number(r.mean.toFixed(1)));
+      const opt = state.forecast24.map(r => Number(r.opt.toFixed(1)));
+
+      if (charts.main) charts.main.destroy();
+      charts.main = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Üst Sınır',
+              data: upper,
+              borderColor: 'rgba(2, 132, 199, 0.25)',
+              backgroundColor: 'rgba(2, 132, 199, 0.14)',
+              borderWidth: 1,
+              pointRadius: 0,
+              fill: '+1',
+              tension: 0.35
+            },
+            {
+              label: 'Alt Sınır',
+              data: lower,
+              borderColor: 'rgba(2, 132, 199, 0.25)',
+              backgroundColor: 'transparent',
+              borderWidth: 1,
+              pointRadius: 0,
+              fill: false,
+              tension: 0.35
+            },
+            {
+              label: 'Ortalama Tahmin',
+              data: mean,
+              borderColor: '#0284c7',
+              backgroundColor: '#0284c7',
+              borderWidth: 2.5,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              fill: false,
+              tension: 0.35
+            },
+            {
+              label: 'Maliyet-Optimal Hedef',
+              data: opt,
+              borderColor: '#d97706',
+              backgroundColor: '#d97706',
+              borderWidth: 2.5,
+              borderDash: [6, 4],
+              pointRadius: 2.5,
+              pointHoverRadius: 5,
+              fill: false,
+              tension: 0.35
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f3d5e',
+              titleFont: { family: 'Inter', weight: 'bold' },
+              bodyFont: { family: 'Inter' },
+              padding: 10,
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0].dataIndex;
+                  const r = state.forecast24[idx];
+                  return [`Önerilen Hekim: ${r.docOpt} (Std: ${r.docStd})`];
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: 'Hasta Sayısı / Saat', color: '#475569', font: { size: 11, weight: '600' } },
+              grid: { color: '#e2e8f0' }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 12, font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderAnalysisCharts(qStar, zQ, zConf, sigma) {
+      const row = state.forecast24[state.analysisHour] || state.forecast24[23];
+      const mu = row.mean;
+      const optVal = row.opt;
+      const delta = optVal - mu;
+
+      // Özet Metin
+      document.getElementById('why-summary-text').textContent =
+        `Az tahminin maliyeti fazla tahminin ${(state.cUnder / state.cOver).toFixed(1)} katı olduğu için model %${(qStar * 100).toFixed(1)} güvenlik kantiline kayarak ${String(row.hour).padStart(2,'0')}:00 saati için hedefi ortalama ${mu.toFixed(1)} hastadan ${delta >= 0 ? '+' : ''}${delta.toFixed(1)} hasta değiştirip ${optVal.toFixed(1)} hastaya (${row.docOpt} hekim) çıkarıyor.`;
+
+      document.getElementById('why-summary-badges').innerHTML = `
+        <span class="bg-white/15 border border-white/25 px-2.5 py-1 rounded-full">Ortalama (μ): <strong>${mu.toFixed(1)}</strong></span>
+        <span class="bg-amber-500/30 border border-amber-300/40 px-2.5 py-1 rounded-full">Optimal Hedef: <strong>${optVal.toFixed(1)}</strong></span>
+        <span class="bg-red-500/30 border border-red-300/40 px-2.5 py-1 rounded-full">Aşılma Riski: <strong>%${((1 - qStar) * 100).toFixed(1)}</strong></span>
+        <span class="bg-white/15 border border-white/25 px-2.5 py-1 rounded-full">Standart Hata (σ): <strong>${sigma.toFixed(2)}</strong></span>
+      `;
+
+      // 1. Çan Eğrisi Grafiği
+      const bellCtx = document.getElementById('bellCurveChart').getContext('2d');
+      const minX = Math.max(0, Math.floor(mu - 3.5 * sigma));
+      const maxX = Math.ceil(mu + 3.5 * sigma);
+      const xLabels = [], pdfAll = [], pdfRisk = [];
+      for (let x = minX; x <= maxX; x += 0.5) {
+        const z = (x - mu) / sigma;
+        const pdf = (1 / (sigma * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * z * z);
+        xLabels.push(x.toFixed(1));
+        pdfAll.push(pdf);
+        pdfRisk.push(x >= optVal ? pdf : null);
+      }
+
+      if (charts.bell) charts.bell.destroy();
+      charts.bell = new Chart(bellCtx, {
+        type: 'line',
+        data: {
+          labels: xLabels,
+          datasets: [
+            {
+              label: 'Az Tahmin Risk Bölgesi',
+              data: pdfRisk,
+              borderColor: '#dc2626',
+              backgroundColor: 'rgba(220, 38, 38, 0.28)',
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: true,
+              tension: 0.3
+            },
+            {
+              label: 'Tahmin Dağılımı',
+              data: pdfAll,
+              borderColor: '#0284c7',
+              backgroundColor: 'rgba(2, 132, 199, 0.12)',
+              borderWidth: 2,
+              pointRadius: 0,
+              fill: true,
+              tension: 0.3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+          scales: {
+            y: { display: false },
+            x: { ticks: { maxTicksLimit: 8, font: { size: 11 } }, title: { display: true, text: 'Gerçekleşen Hasta Sayısı', font: { size: 11 } } }
+          }
+        }
+      });
+
+      // 2. Asimetrik Ceza V-Grafiği
+      const lossCtx = document.getElementById('asymmetricLossChart').getContext('2d');
+      const eLabels = [], lossVals = [];
+      for (let e = -15; e <= 15; e += 1) {
+        eLabels.push(e > 0 ? `+${e}` : `${e}`);
+        // e = tahmin - gerçek; negatifse az tahmin (C_az), pozitifse fazla tahmin (C_fazla)
+        lossVals.push(e < 0 ? state.cUnder * Math.abs(e) : state.cOver * e);
+      }
+
+      if (charts.loss) charts.loss.destroy();
+      charts.loss = new Chart(lossCtx, {
+        type: 'line',
+        data: {
+          labels: eLabels,
+          datasets: [{
+            label: 'Ceza Maliyeti',
+            data: lossVals,
+            borderColor: '#0f3d5e',
+            backgroundColor: 'rgba(217, 119, 6, 0.15)',
+            borderWidth: 2.5,
+            pointRadius: 2.5,
+            fill: true,
+            segment: {
+              borderColor: ctx => ctx.p0DataIndex < 15 ? '#dc2626' : '#059669'
+            }
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { title: { display: true, text: 'Tahmin Hatası (Negatif = Az Tahmin, Pozitif = Fazla Tahmin)', font: { size: 10 } } },
+            y: { beginAtZero: true, title: { display: true, text: 'Ceza Puanı', font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderBacktestChart(zConf, sigma) {
+      const ctx = document.getElementById('backtestChart').getContext('2d');
+      const sliceLen = Math.min(72, state.dataset.length);
+      const start = state.dataset.length - sliceLen;
+      const labels = [], actuals = [], preds = [], lows = [], highs = [];
+
+      for (let i = start; i < state.dataset.length; i++) {
+        const d = state.dataset[i];
+        const p = state.model.preds[i];
+        labels.push(d.zaman.slice(5, 16));
+        actuals.push(d.hasta);
+        preds.push(Number(p.toFixed(1)));
+        lows.push(Number(Math.max(0, p - zConf * sigma).toFixed(1)));
+        highs.push(Number((p + zConf * sigma).toFixed(1)));
+      }
+
+      if (charts.backtest) charts.backtest.destroy();
+      charts.backtest = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Üst Sınır', data: highs, borderColor: 'rgba(2,132,199,0.2)', backgroundColor: 'rgba(2,132,199,0.1)', borderWidth: 1, pointRadius: 0, fill: '+1', tension: 0.25 },
+            { label: 'Alt Sınır', data: lows, borderColor: 'rgba(2,132,199,0.2)', backgroundColor: 'transparent', borderWidth: 1, pointRadius: 0, fill: false, tension: 0.25 },
+            { label: 'Model Tahmini', data: preds, borderColor: '#0284c7', borderWidth: 2, pointRadius: 0, fill: false, tension: 0.25 },
+            { label: 'Gerçek Hasta', data: actuals, borderColor: '#0f3d5e', backgroundColor: '#0f3d5e', borderWidth: 1.5, pointRadius: 2, fill: false, tension: 0.1 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } },
+          scales: {
+            y: { beginAtZero: true },
+            x: { ticks: { maxTicksLimit: 9, font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function renderDataPreview(filter = '') {
+      const tbody = document.getElementById('data-preview-tbody');
+      const q = filter.trim().toLowerCase();
+      let rows = state.dataset;
+      if (q) {
+        rows = rows.filter(d => d.zaman.toLowerCase().includes(q) || d.gun.toLowerCase().includes(q) || String(d.mac_var).includes(q));
+      }
+      const displayRows = rows.slice(-60).reverse();
+      document.getElementById('data-preview-info').textContent =
+        `Toplam ${state.dataset.length} kayıt • Gösterilen: ${displayRows.length} satır (2026-03-02 20:00 ve 2026-03-07 23:00 vurgulanır).`;
+
+      tbody.innerHTML = displayRows.map(d => {
+        const isExample = d.zaman === '2026-03-02 20:00' || d.zaman === '2026-03-07 23:00';
+        const rowCls = isExample ? 'bg-amber-50/90 font-semibold' : 'hover:bg-slate-50';
+        const badge = isExample ? `<span class="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">Örnek Satır</span>` : '';
+        return `
+          <tr class="${rowCls}">
+            <td class="py-2 px-4 font-mono text-slate-700">${d.zaman}${badge}</td>
+            <td class="py-2 px-3">${d.gun}</td>
+            <td class="py-2 px-3 text-right">${d.sicaklik}</td>
+            <td class="py-2 px-3 text-center">${d.mac_var ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">1</span>' : '0'}</td>
+            <td class="py-2 px-4 text-right font-bold text-[#0f3d5e]">${d.hasta}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // --- CSV İÇE / DIŞA AKTARMA ---
+    function parseCSVText(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 10) throw new Error('Model eğitimi için en az 10 satır veri gereklidir.');
+
+      const parsed = [];
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (i === 0 && line.toLowerCase().includes('zaman')) continue; // Başlık satırı
+        const parts = line.split(/[,;]/).map(p => p.trim());
+        if (parts.length < 5) throw new Error(`Satır ${i + 1}: 5 sütun bekleniyor (zaman, gun, sicaklik, mac_var, hasta).`);
+
+        const [zaman, gun, sicaklik, mac_var, hasta] = parts;
+        const hourMatch = zaman.match(/(\d{1,2}):\d{2}/);
+        const hour = hourMatch ? Math.min(23, Math.max(0, parseInt(hourMatch[1], 10))) : 12;
+        const tempNum = Number(sicaklik);
+        const matchNum = Number(mac_var);
+        const hastaNum = Number(hasta);
+
+        if (isNaN(tempNum) || isNaN(matchNum) || isNaN(hastaNum)) {
+          throw new Error(`Satır ${i + 1}: Sayısal değerler geçersiz (${line}).`);
+        }
+        parsed.push({ zaman, gun, sicaklik: tempNum, mac_var: matchNum ? 1 : 0, hasta: hastaNum, hour });
+      }
+      if (parsed.length < 10) throw new Error('Geçerli veri satırı sayısı çok az (min 10).');
+      return parsed;
+    }
+
+    function applyNewDataset(data, isSynthetic = false) {
+      state.dataset = data;
+      state.isSynthetic = isSynthetic;
+      state.model = trainModel(data);
+      const badge = document.getElementById('header-dataset-badge');
+      badge.textContent = isSynthetic
+        ? `${data.length} saatlik sentetik veri aktif`
+        : `${data.length} satır özel CSV verisi aktif`;
+      badge.className = isSynthetic
+        ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/20 text-amber-200 border border-amber-400/30'
+        : 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/25 text-emerald-100 border border-emerald-400/40';
+      recalculateAll();
+      renderDataPreview();
+    }
+
+    function parsePastedCSV() {
+      const text = document.getElementById('csv-paste-area').value;
+      const fb = document.getElementById('upload-feedback');
+      try {
+        const data = parseCSVText(text);
+        applyNewDataset(data, false);
+        fb.className = 'text-xs p-3 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200';
+        fb.textContent = `Başarılı! ${data.length} satır yüklendi ve model yeniden eğitildi.`;
+        fb.classList.remove('hidden');
+        showToast(`${data.length} satır veri ile model eğitildi.`, 'success');
+      } catch (err) {
+        fb.className = 'text-xs p-3 rounded-lg bg-red-50 text-red-800 border border-red-200';
+        fb.textContent = `Hata: ${err.message}`;
+        fb.classList.remove('hidden');
+        showToast(err.message, 'error');
+      }
+    }
+
+    function resetToDefaultData() {
+      applyNewDataset(generateSyntheticData(), true);
+      document.getElementById('upload-feedback').classList.add('hidden');
+      showToast('Varsayılan 14 günlük Bursa sentetik verisine dönüldü.', 'info');
+    }
+
+    function triggerDownloadCSV(filename, csvContent) {
+      const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportPlanCSV() {
+      const header = 'Saat,Vardiya,Beklenen_Hasta,Alt_Sinir,Ust_Sinir,Maliyet_Optimal_Hedef,Hekim_Standart,Hekim_Onerilen\n';
+      const rows = state.forecast24.map(r => {
+        const hStr = `${String(r.hour).padStart(2,'0')}:00`;
+        const shift = getShiftName(r.hour).label;
+        return `${hStr},${shift},${r.mean.toFixed(1)},${Math.round(r.low)},${Math.round(r.high)},${r.opt.toFixed(1)},${r.docStd},${r.docOpt}`;
+      }).join('\n');
+      triggerDownloadCSV(`bursa_acil_nobet_plani_${state.selectedDay}.csv`, header + rows);
+      showToast('24 saatlik nöbet planı CSV olarak indirildi.', 'success');
+    }
+
+    function downloadSampleCSV() {
+      const header = 'zaman,gun,sicaklik,mac_var,hasta\n';
+      const rows = state.dataset.map(d => `${d.zaman},${d.gun},${d.sicaklik},${d.mac_var},${d.hasta}`).join('\n');
+      triggerDownloadCSV('bursa_acil_ornek_veri.csv', header + rows);
+      showToast('Örnek CSV dosyası indirildi.', 'info');
+    }
+
+    // --- NAVİGASYON VE ETKİLEŞİMLER ---
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`tab-${tabId}`).classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('border-[#0f3d5e]', 'text-[#0f3d5e]', 'font-semibold');
+        btn.classList.add('border-transparent', 'text-slate-600', 'font-medium');
+      });
+      const activeBtn = document.getElementById(`tab-btn-${tabId}`);
+      activeBtn.classList.remove('border-transparent', 'text-slate-600', 'font-medium');
+      activeBtn.classList.add('border-[#0f3d5e]', 'text-[#0f3d5e]', 'font-semibold');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openHourInAnalysis(hour) {
+      state.analysisHour = hour;
+      document.getElementById('analysis-hour-select').value = String(hour);
+      recalculateAll();
+      switchTab('analysis');
+    }
+
+    function applyPresetScenario(day, temp, match, analysisHour) {
+      state.selectedDay = day;
+      state.temp = temp;
+      state.matchVar = match;
+      if (analysisHour !== undefined) state.analysisHour = analysisHour;
+      syncControlsUI();
+      recalculateAll();
+      showToast(`Senaryo yüklendi: ${DAY_FULL[day]}, ${temp}°C, ${match ? 'Maç Var' : 'Maç Yok'}`, 'info');
+    }
+
+    function jumpToMatchExampleAnalysis() {
+      applyPresetScenario('Cmt', 12, true, 23);
+    }
+
+    function syncControlsUI() {
+      document.querySelectorAll('.day-btn').forEach(btn => {
+        const active = btn.dataset.day === state.selectedDay;
+        btn.className = `day-btn py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+          active ? 'bg-[#0f3d5e] text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+        }`;
+      });
+      document.getElementById('ctrl-match').checked = state.matchVar;
+      document.getElementById('ctrl-temp').value = state.temp;
+      document.getElementById('val-temp').textContent = `${state.temp} °C`;
+      document.getElementById('ctrl-c-under').value = state.cUnder;
+      document.getElementById('val-c-under').textContent = `${state.cUnder}x`;
+      document.getElementById('ctrl-c-over').value = state.cOver;
+      document.getElementById('val-c-over').textContent = `${state.cOver}x`;
+      document.getElementById('ctrl-cap').value = state.docCap;
+      document.getElementById('val-cap').textContent = `${state.docCap} hasta/saat`;
+      document.getElementById('analysis-hour-select').value = String(state.analysisHour);
+      document.querySelectorAll('.conf-btn').forEach(btn => {
+        const active = btn.dataset.conf === state.confLevel;
+        btn.className = `conf-btn py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+          active ? 'border-[#0f3d5e] bg-[#0f3d5e] text-white' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+        }`;
+      });
+    }
+
+    // --- BAŞLATMA (INIT) ---
+    window.addEventListener('DOMContentLoaded', () => {
+      // Gün butonları
+      const dayContainer = document.getElementById('day-selector');
+      DAYS.forEach(d => {
+        const b = document.createElement('button');
+        b.dataset.day = d;
+        b.textContent = d;
+        b.onclick = () => { state.selectedDay = d; syncControlsUI(); recalculateAll(); };
+        dayContainer.appendChild(b);
+      });
+
+      // Saat select (Sekme 2)
+      const hSelect = document.getElementById('analysis-hour-select');
+      for (let h = 0; h < 24; h++) {
+        const opt = document.createElement('option');
+        opt.value = String(h);
+        opt.textContent = `${String(h).padStart(2, '0')}:00`;
+        hSelect.appendChild(opt);
+      }
+      hSelect.onchange = (e) => { state.analysisHour = Number(e.target.value); recalculateAll(); };
+
+      // Güven düzeyi butonları
+      document.querySelectorAll('.conf-btn').forEach(btn => {
+        btn.onclick = () => { state.confLevel = btn.dataset.conf; syncControlsUI(); recalculateAll(); };
+      });
+
+      // Input eventleri
+      document.getElementById('ctrl-match').onchange = (e) => { state.matchVar = e.target.checked; recalculateAll(); };
+      document.getElementById('ctrl-temp').oninput = (e) => { state.temp = Number(e.target.value); syncControlsUI(); recalculateAll(); };
+      document.getElementById('ctrl-c-under').oninput = (e) => { state.cUnder = Number(e.target.value); syncControlsUI(); recalculateAll(); };
+      document.getElementById('ctrl-c-over').oninput = (e) => { state.cOver = Number(e.target.value); syncControlsUI(); recalculateAll(); };
+      document.getElementById('ctrl-cap').oninput = (e) => { state.docCap = Number(e.target.value); syncControlsUI(); recalculateAll(); };
+      document.getElementById('data-search').oninput = (e) => renderDataPreview(e.target.value);
+
+      // Dosya Sürükle-Bırak
+      const dz = document.getElementById('dropzone');
+      const fi = document.getElementById('csv-file-input');
+      dz.onclick = () => fi.click();
+      dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('border-[#0284c7]', 'bg-sky-50'); };
+      dz.ondragleave = () => { dz.classList.remove('border-[#0284c7]', 'bg-sky-50'); };
+      dz.ondrop = (e) => {
+        e.preventDefault();
+        dz.classList.remove('border-[#0284c7]', 'bg-sky-50');
+        if (e.dataTransfer.files[0]) handleCSVFile(e.dataTransfer.files[0]);
+      };
+      fi.onchange = (e) => { if (e.target.files[0]) handleCSVFile(e.target.files[0]); };
+
+      function handleCSVFile(file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          document.getElementById('csv-paste-area').value = ev.target.result;
+          parsePastedCSV();
+        };
+        reader.readAsText(file, 'UTF-8');
+      }
+
+      // İlk veri yükleme ve eğitim
+      syncControlsUI();
+      applyNewDataset(generateSyntheticData(), true);
+    });
+  </script>
+</body>
+</html>

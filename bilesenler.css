@@ -1,0 +1,369 @@
+/* Kontrol paneli ve formlar */
+.kontrol-grup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.alan label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.alan-satir {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+select,
+input[type='number'] {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+select:focus,
+input[type='number']:focus {
+  border-color: var(--primary-light);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(31, 111, 130, 0.14);
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.deger-etiket {
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.onay-kutusu {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.onay-kutusu input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  margin: 0;
+}
+
+/* Butonlar ve CSV yükleme */
+.buton-satir {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.btn,
+.dosya-etiket {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.btn:hover,
+.dosya-etiket:hover {
+  transform: translateY(-1px);
+}
+
+.btn-ana {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(224, 122, 95, 0.28);
+}
+
+.btn-ana:hover {
+  background: var(--accent-dark);
+}
+
+.btn-ikincil,
+.dosya-etiket {
+  background: var(--surface-alt);
+  color: var(--primary);
+  border: 1.5px solid var(--border);
+}
+
+.btn-ikincil:hover,
+.dosya-etiket:hover {
+  border-color: var(--primary-light);
+  background: #edf4f6;
+}
+
+.gizli-dosya {
+  display: none;
+}
+
+.ayirici {
+  height: 1px;
+  background: var(--border);
+  margin: 6px 0;
+}
+
+.durum-yazi {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.durum-yazi.hata {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Özet KPI kartları */
+.kpi-kart {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+
+.kpi-etiket {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.kpi-deger {
+  margin-top: 6px;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.kpi-alt {
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.metrik-kart {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.metrik-kart span {
+  display: block;
+  font-size: 0.73rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.metrik-kart strong {
+  font-size: 1rem;
+  color: var(--text);
+}
+
+/* Grafik alanı */
+.grafik-baslik {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.grafik-baslik h2 {
+  margin: 0;
+}
+
+.grafik-lejant {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.lejant-oge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.renk-kutu {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.grafik-kutu {
+  width: 100%;
+  height: 300px;
+  position: relative;
+}
+
+#yogunlukCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: pointer;
+}
+
+/* Saatlik tablo */
+.tablo-sarici {
+  overflow-x: auto;
+  max-height: 520px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 700;
+  text-align: left;
+  padding: 11px 12px;
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+tbody tr {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+tbody tr:hover {
+  background: #edf4f6;
+}
+
+tbody tr.secili {
+  background: #fdeee9;
+  font-weight: 700;
+}
+
+.hekim-rozet {
+  display: inline-block;
+  min-width: 34px;
+  text-align: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e6f2f5;
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.hekim-rozet.yogun {
+  background: #fde8e2;
+  color: #a93c23;
+}
+
+/* Neden analizi paneli */
+.neden-ozet {
+  margin: 0 0 14px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.neden-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.neden-satir {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.87rem;
+}
+
+.neden-satir.toplam {
+  background: #edf4f6;
+  border-color: var(--primary-light);
+  font-weight: 800;
+}
+
+.pozitif {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.negatif {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.notr {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.neden-ipuclar {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fdf6f3;
+  border: 1px solid #f4d6cc;
+  font-size: 0.82rem;
+  color: #6b3b2e;
+}

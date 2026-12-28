@@ -1,0 +1,168 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg: #f4f7f8;
+  --surface: #ffffff;
+  --surface-alt: #f8fafb;
+  --primary: #0f4c5c;
+  --primary-light: #1f6f82;
+  --accent: #e07a5f;
+  --accent-dark: #c86248;
+  --success: #2a9d8f;
+  --danger: #c0392b;
+  --text: #1b2a34;
+  --muted: #5c6f7c;
+  --border: #dce4e8;
+  --radius: 16px;
+  --shadow: 0 8px 24px rgba(15, 76, 92, 0.08);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.sayfa {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+
+.ust-baslik {
+  background: linear-gradient(135deg, var(--primary), var(--primary-light));
+  color: #ffffff;
+  padding: 28px 32px;
+  border-radius: 22px;
+  box-shadow: 0 12px 28px rgba(15, 76, 92, 0.18);
+  margin-bottom: 24px;
+}
+
+.ust-rozet {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  margin-bottom: 10px;
+}
+
+.ust-baslik h1 {
+  margin: 0 0 8px;
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+
+.ust-baslik p {
+  margin: 0;
+  max-width: 720px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.96rem;
+}
+
+.ana-izgara {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.icerik-kolonu {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.bolum-karti {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow);
+}
+
+.bolum-karti h2 {
+  margin: 0 0 14px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.kpi-izgara {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.metrik-izgara {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.alt-izgara {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+  gap: 22px;
+  align-items: start;
+  margin-top: 22px;
+}
+
+.alt-bilgi {
+  margin-top: 24px;
+  padding: 18px 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.alt-bilgi strong {
+  color: var(--text);
+}
+
+@media (max-width: 1024px) {
+  .ana-izgara,
+  .alt-izgara {
+    grid-template-columns: 1fr;
+  }
+
+  .kpi-izgara {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metrik-izgara {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .sayfa {
+    padding: 14px 12px 32px;
+  }
+
+  .ust-baslik {
+    padding: 20px;
+    border-radius: 16px;
+  }
+
+  .kpi-izgara,
+  .metrik-izgara {
+    grid-template-columns: 1fr 1fr;
+  }
+}
